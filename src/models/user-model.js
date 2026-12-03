@@ -24,6 +24,7 @@ const findUserById = async (id) => {
     return {error: e.message};
   }
 };
+
 const addUser = async ({username, password, email}) => {
   try {
     // user_level_id 2 = 'User' in your UserLevels table
@@ -50,6 +51,7 @@ const updateUser = async (id, {username, email}) => {
     return {error: e.message, code: e.code};
   }
 };
+
 const removeUser = async (id) => {
   const connection = await promisePool.getConnection();
   try {
@@ -86,16 +88,28 @@ const removeUser = async (id) => {
     connection.release();
   }
 };
-const selectUserByUsernameAndPassword = async (user) => {
+
+/**
+ * Finds a user by username, including the password hash.
+ * Only for authentication: never send the returned object to the client as is.
+ */
+const selectUserByUsername = async (username) => {
   try {
-    const sql = `SELECT user_id, username, email, user_level_id
-                 FROM Users WHERE username = ? AND password = ?`;
-    const [rows] = await promisePool.query(sql, [user.username, user.password]);
+    const sql = `SELECT user_id, username, password, email, user_level_id
+                 FROM Users WHERE username = ?`;
+    const [rows] = await promisePool.execute(sql, [username]);
     return rows[0]; // undefined if no match
   } catch (error) {
-    console.error('selectUserByUsernameAndPassword', error);
+    console.error('selectUserByUsername', error);
     throw new Error('database error');
   }
 };
 
-export {listAllUsers, findUserById, addUser, updateUser, removeUser, selectUserByUsernameAndPassword};
+export {
+  listAllUsers,
+  findUserById,
+  addUser,
+  updateUser,
+  removeUser,
+  selectUserByUsername,
+};

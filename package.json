@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/views/index.js",
     "dev": "nodemon src/views/index.js",
+    "hash-passwords":"node scripts/hash-existing-passwords.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "devDependencies": {
