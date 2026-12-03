@@ -1,27 +1,31 @@
-# USX-teht: Assignment 5, Part B: Input Validation and Error Handling
+# USX-teht: Assignment 6, Part A: Security Basics
 
-**Branch:** <link to your validation branch on GitHub>
+**Branch:** https://github.com/TwIzZyRichhh/USX-Teht/tree/security
 
-## Implementation
+## 1. Password hashing with bcrypt
 
-Server-side validation and sanitization are implemented with `express-validator`. Errors are handled with a central JSON error handler, so controllers no longer send hard-coded error responses and instead pass errors on with `next(error)`.
+- **Registration (`POST /api/users`):** the password must be at least 8 characters. It is hashed with `bcrypt.genSalt(10)` and `bcrypt.hash()` (package `bcryptjs`) and only the hash is stored in the database.
+- **Login (`POST /api/auth/login`):** the user is fetched by username only (`selectUserByUsername`) and the password is checked with `bcrypt.compare()`. The hash is removed before the token is created and before the response is sent.
+- Unknown user and wrong password return the same `401` message, so attackers cannot find out which usernames exist.
+- `npm run hash-passwords` converts old plain text passwords in the database to hashes.
 
-### Files
+## 2. Other security practices
 
-| File | Purpose |
-|---|---|
-| `src/middlewares/error-handlers.js` | `notFoundHandler`, `errorHandler` and `validationErrors` |
-| `src/middlewares/upload.js` | Multer configuration with file size limit and file type filter |
-| `src/routes/*.js` | Validation rules for each endpoint |
-| `src/views/index.js` | Registers the error handlers as the last middlewares |
+| Practice | What I did | Why |
+|---|---|---|
+| Security headers (`helmet`) | `app.use(helmet())` in `index.js` | Sets CSP, HSTS, `X-Content-Type-Options` etc. Protects against XSS, clickjacking and MIME sniffing. |
+| Restrictive CORS (`cors`) | Only the origin in `ALLOWED_ORIGIN` is allowed | The front-end runs on another origin, but other websites should not be able to use the API from a browser. |
+| Rate limiting (`express-rate-limit`) | 300 requests / 15 min for `/api`, 10 / 15 min for `/api/auth/login` | Slows down brute-force password guessing and abuse. |
+| Authentication on routes | `authenticateToken` added to user routes (except registration) and to `PUT`/`DELETE` of media | These routes use `req.user` for owner checks, so the token must be verified first. |
+| Error handling | 500 errors return a generic message, details only in the server log | Database messages reveal internal details that help attackers. |
 
-## Error handling
 
-- **`notFoundHandler`:** catches requests that matched no route, creates a 404 error and forwards it with `next(error)`.
-- **`errorHandler`:** a four-argument middleware (`err, req, res, next`) registered last in the chain. It responds with JSON in the format `{ "error": { "message": "...", "status": 404 } }`. The status is taken from `err.status` and defaults to 500. Multer's file size error is mapped to 400.
-- **`validationErrors`:** reads the result of the `express-validator` rules, and if any rule failed it creates a 400 error listing every failed field (e.g. `username: must be 3-20 alphanumeric characters`) and forwards it to the error handler. It runs in the routers just before the controller.
-- **Controllers:** error responses were removed from the controllers. They now create an `Error`, set `error.status` (400, 401, 403, 404, 409) and call `next(error)`. Unexpected errors from the database are caught and forwarded the same way.
+Secrets (`JWT_SECRET`, DB credentials) are in `.env`, which is in `.gitignore`. All SQL queries use parameterized `?` placeholders.
 
-## Validation and sanitization rules
+## 3. Bonus: forgotten password reset
 
-Validation rejects invalid input, and sanitization cleans the accepted input (`trim` removes surrounding whitespace, `escape` replaces HTML characters to prevent XSS, `normalizeEmail` standardizes email addresses, `toInt` converts ids to numbers). SQL injection is additionally prevented by using parameterized queries (`?` placeholders) in all models.
+1. The user sends their email to `POST /api/auth/forgot-password`. The response is always the same ("if the address exists, a link was sent"), so registered emails cannot be discovered.
+2. The server creates a random single-use token (`crypto.randomBytes(32)`), stores only its hash and an expiry time (e.g. 30 min) in the database, and emails a link containing the token.
+3. The user opens the link and submits a new password and the token to `POST /api/auth/reset-password`.
+4. The server checks that the token exists, has not expired and is unused, hashes the new password with bcrypt, saves it and marks the token as used.
+5. Both endpoints are rate limited.
