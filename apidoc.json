@@ -1,0 +1,12 @@
+{
+  "name": "Media Sharing REST API",
+  "version": "1.0.0",
+  "description": "REST API for sharing media files: users, authentication and media items.",
+  "title": "Media Sharing API documentation",
+  "url": "http://localhost:3000",
+  "order": ["Authentication", "User", "Media"],
+  "header": {
+    "title": "Introduction",
+    "filename": "docs-header.md"
+  }
+}

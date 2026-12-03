@@ -46,6 +46,21 @@ app.set('views', 'src/views');
 app.use(express.json({limit: '100kb'}));
 app.use('/media', express.static('media'));
 
+// Generated API documentation (npm run apidoc).
+// The apidoc page compiles templates in the browser, which needs
+// 'unsafe-eval'. The CSP is relaxed only for /docs, the API keeps the strict
+// default policy of helmet().
+app.use(
+  '/docs',
+  helmet.contentSecurityPolicy({
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      'script-src': ["'self'", "'unsafe-eval'"],
+    },
+  }),
+  express.static('docs'),
+);
+
 // ---------- Landing page ----------
 app.get('/', (req, res) => {
   res.render('index', {

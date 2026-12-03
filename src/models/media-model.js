@@ -21,11 +21,12 @@ const findMediaById = async (id) => {
     return {error: e.message};
   }
 };
-const updateMedia = async (id, {title, description}) => {
+const updateMedia = async (id, {title, description}, user) => {
   try {
+    // user_id in the WHERE clause: only the owner can update
     const [result] = await promisePool.execute(
-      'UPDATE MediaItems SET title = ?, description = ? WHERE media_id = ?',
-      [title, description, id],
+      'UPDATE MediaItems SET title = ?, description = ? WHERE media_id = ? AND user_id = ?',
+      [title, description ?? null, id, user.user_id],
     );
     return {affectedRows: result.affectedRows};
   } catch (e) {
@@ -33,10 +34,20 @@ const updateMedia = async (id, {title, description}) => {
     return {error: e.message};
   }
 };
-const removeMedia = async (id) => {
+const removeMedia = async (id, user) => {
   const connection = await promisePool.getConnection();
   try {
     await connection.beginTransaction();
+
+    // only the owner can delete
+    const [owned] = await connection.execute(
+      'SELECT media_id FROM MediaItems WHERE media_id = ? AND user_id = ?',
+      [id, user.user_id],
+    );
+    if (owned.length === 0) {
+      await connection.rollback();
+      return {affectedRows: 0};
+    }
 
     // delete rows that reference this media item first
     await connection.execute('DELETE FROM Comments WHERE media_id = ?', [id]);
