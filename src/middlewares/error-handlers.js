@@ -13,13 +13,13 @@ const notFoundHandler = (req, res, next) => {
  * Default error handler, sends errors as JSON
  */
 const errorHandler = (err, req, res, next) => {
-  res.status(err.status || 500);
-  res.json({
-    error: {
-      message: err.message,
-      status: err.status || 500,
-    },
-  });
+  const status = err.status || 500;
+  if (status >= 500) {
+    console.error(err); // full details only in the server log
+  }
+  // do not reveal internal error messages of server errors to the client
+  const message = status >= 500 ? 'Internal server error' : err.message;
+  res.status(status).json({error: {message, status}});
 };
 
 /**

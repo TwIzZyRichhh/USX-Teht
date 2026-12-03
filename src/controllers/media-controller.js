@@ -8,7 +8,7 @@ import {
 const getMedia = async (req, res) => {
   const result = await listAllMedia();
   if (result.error) {
-    return res.status(500).json(result);
+    return res.status(500).json({message: 'Internal server error'});
   }
   res.json(result);
 };
@@ -19,7 +19,7 @@ const getMediaById = async (req, res) => {
     return res.status(404).json({message: 'Media item not found'});
   }
   if (media.error) {
-    return res.status(500).json(media);
+    return res.status(500).json({message: 'Internal server error'});
   }
   res.json(media);
 };
@@ -36,7 +36,7 @@ const putMedia = async (req, res) => {
     req.user, // decoded from the token by authenticateToken
   );
   if (result.error) {
-    return res.status(500).json(result);
+    return res.status(500).json({message: 'Internal server error'});
   }
   if (result.affectedRows === 0) {
     return res
@@ -50,7 +50,7 @@ const putMedia = async (req, res) => {
 const deleteMedia = async (req, res) => {
   const result = await removeMedia(req.params.id, req.user);
   if (result.error) {
-    return res.status(500).json(result);
+    return res.status(500).json({message: 'Internal server error'});
   }
   if (result.affectedRows === 0) {
     return res

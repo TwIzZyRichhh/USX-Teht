@@ -6,13 +6,16 @@ import {
   putUser,
   deleteUser,
 } from '../controllers/user-controller.js';
+import {authenticateToken} from '../middlewares/authentication.js';
 
 const userRouter = express.Router();
 
-userRouter.route('/:id').get(getUserById).put(putUser).delete(deleteUser);
-userRouter.route('/').get(getUsers);
-userRouter.route('/:id').get(getUserById);
-userRouter.route('/').get(getUsers).post(postUser);
-userRouter.route('/:id').get(getUserById).put(putUser);
+// registration is public, everything else requires a valid token
+userRouter.route('/').get(authenticateToken, getUsers).post(postUser);
+userRouter
+  .route('/:id')
+  .get(authenticateToken, getUserById)
+  .put(authenticateToken, putUser)
+  .delete(authenticateToken, deleteUser);
 
 export default userRouter;
