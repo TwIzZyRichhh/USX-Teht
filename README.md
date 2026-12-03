@@ -1,31 +1,35 @@
-# USX-teht: Assignment 6, Part A: Security Basics
+# USX-teht: Assignment 6, Part B: API Documentation
 
-**Branch:** https://github.com/TwIzZyRichhh/USX-Teht/tree/security
+**Branch:** https://github.com/TwIzZyRichhh/USX-Teht/tree/docs
 
-## 1. Password hashing with bcrypt
+## Implementation
 
-- **Registration (`POST /api/users`):** the password must be at least 8 characters. It is hashed with `bcrypt.genSalt(10)` and `bcrypt.hash()` (package `bcryptjs`) and only the hash is stored in the database.
-- **Login (`POST /api/auth/login`):** the user is fetched by username only (`selectUserByUsername`) and the password is checked with `bcrypt.compare()`. The hash is removed before the token is created and before the response is sent.
-- Unknown user and wrong password return the same `401` message, so attackers cannot find out which usernames exist.
-- `npm run hash-passwords` converts old plain text passwords in the database to hashes.
+I documented the REST API with **[apidoc](https://apidocjs.com/)**. The documentation is generated from annotation comments in the source code and served by the Express app itself.
 
-## 2. Other security practices
+1. **Installed** the tool as a dev dependency: `npm i -D apidoc`
+2. **Configuration:** `apidoc.json` (title, version, base URL, order of the groups) and `docs-header.md`, which is shown as the *Introduction* page (base URL, JWT authentication, error codes, rate limits).
+3. **Annotations:** every endpoint has an `@api` comment block above its route in `src/routes/auth-router.js`, `user-router.js` and `media-router.js`. Each block describes the permission, headers, parameters, request body, a sample request, a success response and error responses. Blocks that repeat (token authentication, 401/403/429/500 errors) are defined once in `src/docs/definitions.js` and reused with `@apiUse`.
+4. **Generating:** the npm script `"apidoc": "apidoc -i src/ -o docs/"` creates the `docs/` folder: `npm run apidoc`
+5. **Serving:** `app.use('/docs', ..., express.static('docs'))` in `src/views/index.js`. The documentation is at **http://localhost:3000/docs/**
+6. `docs/` is in `.gitignore` because it is generated. Run `npm run apidoc` after cloning.
 
-| Practice | What I did | Why |
-|---|---|---|
-| Security headers (`helmet`) | `app.use(helmet())` in `index.js` | Sets CSP, HSTS, `X-Content-Type-Options` etc. Protects against XSS, clickjacking and MIME sniffing. |
-| Restrictive CORS (`cors`) | Only the origin in `ALLOWED_ORIGIN` is allowed | The front-end runs on another origin, but other websites should not be able to use the API from a browser. |
-| Rate limiting (`express-rate-limit`) | 300 requests / 15 min for `/api`, 10 / 15 min for `/api/auth/login` | Slows down brute-force password guessing and abuse. |
-| Authentication on routes | `authenticateToken` added to user routes (except registration) and to `PUT`/`DELETE` of media | These routes use `req.user` for owner checks, so the token must be verified first. |
-| Error handling | 500 errors return a generic message, details only in the server log | Database messages reveal internal details that help attackers. |
+### Documented endpoints
 
+| Group | Endpoints |
+|---|---|
+| Authentication | `POST /api/auth/login`, `GET /api/auth/me` |
+| User | `GET /api/users`, `POST /api/users`, `GET /api/users/:id`, `PUT /api/users/:id`, `DELETE /api/users/:id` |
+| Media | `GET /api/media`, `GET /api/media/:id`, `PUT /api/media/:id`, `DELETE /api/media/:id` |
 
-Secrets (`JWT_SECRET`, DB credentials) are in `.env`, which is in `.gitignore`. All SQL queries use parameterized `?` placeholders.
+### Problems I found and fixed
 
-## 3. Bonus: forgotten password reset
+- **Helmet's Content-Security-Policy blocked the documentation page.** The apidoc page compiles templates in the browser, which needs `'unsafe-eval'`, so with the default policy the page was blank. I relaxed the policy **only for the `/docs` route**; the API keeps the strict default policy.
+- **Owner check for media.** The documentation says that only the owner of a media item can update or delete it, but the model functions did not check the owner. I added `AND user_id = ?` to the update query and an ownership check to the delete transaction. Other users now get `404 Media item not found or you are not the owner`.
 
-1. The user sends their email to `POST /api/auth/forgot-password`. The response is always the same ("if the address exists, a link was sent"), so registered emails cannot be discovered.
-2. The server creates a random single-use token (`crypto.randomBytes(32)`), stores only its hash and an expiry time (e.g. 30 min) in the database, and emails a link containing the token.
-3. The user opens the link and submits a new password and the token to `POST /api/auth/reset-password`.
-4. The server checks that the token exists, has not expired and is unused, hashes the new password with bcrypt, saves it and marks the token as used.
-5. Both endpoints are rate limited.
+## Screenshots
+
+![Docs front page](screenshots/docs-intro.png)
+![Login endpoint docs](screenshots/docs-login.png)
+![Login request and response](screenshots/login-request.png)
+![Protected request with token](screenshots/users-request.png)
+![Error response](screenshots/error-response.png)
